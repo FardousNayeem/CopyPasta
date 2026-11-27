@@ -72,6 +72,56 @@ void main() {
     expect(titles, contains('On the host'));
   });
 
+  test('a browser can create a checklist and tick an entry', () async {
+    final headers = {
+      'x-copypasta-pin': lan.pin,
+      'content-type': 'application/json',
+    };
+    final created = await http.post(
+      Uri.parse('$base/api/items'),
+      headers: headers,
+      body: jsonEncode({
+        'kind': 'checklist',
+        'title': 'Groceries',
+        'body': '- [ ] Milk\n- [ ] Eggs',
+      }),
+    );
+    expect(created.statusCode, 200);
+    final item = (jsonDecode(created.body) as Map)['item'] as Map;
+    expect(item['kind'], 'checklist');
+
+    final patched = await http.patch(
+      Uri.parse('$base/api/items/${item['id']}'),
+      headers: headers,
+      body: jsonEncode({'body': '- [x] Milk\n- [ ] Eggs'}),
+    );
+    expect(patched.statusCode, 200);
+    final stored = store.allItems.firstWhere((i) => i.id == item['id']);
+    expect(stored.kind, PastaKind.checklist);
+    expect(stored.checklist.map((e) => e.done), [true, false]);
+  });
+
+  test('editing needs the PIN and an existing item', () async {
+    final noPin = await http.patch(Uri.parse('$base/api/items/x'), body: '{}');
+    expect(noPin.statusCode, 401);
+    final missing = await http.patch(
+      Uri.parse('$base/api/items/does-not-exist'),
+      headers: {'x-copypasta-pin': lan.pin},
+      body: jsonEncode({'title': 'x'}),
+    );
+    expect(missing.statusCode, 404);
+  });
+
+  test('the file kind cannot be created directly', () async {
+    final response = await http.post(
+      Uri.parse('$base/api/items'),
+      headers: {'x-copypasta-pin': lan.pin, 'content-type': 'application/json'},
+      body: jsonEncode({'kind': 'file', 'title': 'x', 'body': 'y'}),
+    );
+    final item = (jsonDecode(response.body) as Map)['item'] as Map;
+    expect(item['kind'], 'note');
+  });
+
   test('sync accepts the caller\'s items and returns its own', () async {
     final incoming = {
       'id': 'from-peer',

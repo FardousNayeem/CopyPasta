@@ -1,7 +1,17 @@
 # CopyPasta
 
-Notes, links and files you save on one device and reach from another, as long
-as both are on the same Wi-Fi. Built for personal use.
+Notes, checklists, code snippets, links and files you save on one device and
+reach from another, as long as both are on the same Wi-Fi. Built for personal
+use.
+
+## What you can save
+
+- **Note:** a title and free text, with files attached if you like.
+- **Checklist:** items you tick off. Ticking on any device, or in the browser,
+  syncs like any other edit.
+- **Snippet:** a command, query or piece of code, shown in monospace and copied
+  exactly as written.
+- **Link:** a web address that opens in one tap.
 
 ## How sharing works
 

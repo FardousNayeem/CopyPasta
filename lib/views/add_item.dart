@@ -7,9 +7,11 @@ import 'package:copypasta/services/attachment_store.dart';
 import 'package:copypasta/services/file_intake.dart';
 import 'package:copypasta/services/item_store.dart';
 import 'package:copypasta/templates/attachment_row.dart';
+import 'package:copypasta/templates/checklist.dart';
+import 'package:copypasta/templates/theme.dart';
 
-/// One screen for both kinds. The two old screens differed by a single field
-/// and each carried its own copy of the save logic.
+/// One screen for every kind: they share the title field and the save logic,
+/// and differ only in the body editor.
 class AddItemPage extends StatefulWidget {
   final PastaKind kind;
   const AddItemPage({super.key, required this.kind});
@@ -29,6 +31,22 @@ class _AddItemPageState extends State<AddItemPage> {
   bool _picking = false;
 
   bool get _isLink => widget.kind == PastaKind.link;
+  bool get _isChecklist => widget.kind == PastaKind.checklist;
+  bool get _isSnippet => widget.kind == PastaKind.snippet;
+  bool get _isNote => widget.kind == PastaKind.note;
+
+  List<ChecklistEntry> _entries = const [];
+
+  String get _bodyText => _isChecklist
+      ? ChecklistEntry.serialize(_entries)
+      : (_isLink ? '' : _bodyController.text);
+
+  String get _screenTitle => switch (widget.kind) {
+        PastaKind.link => 'Add link',
+        PastaKind.checklist => 'Add checklist',
+        PastaKind.snippet => 'Add snippet',
+        _ => 'Add note',
+      };
 
   @override
   void dispose() {
@@ -102,8 +120,8 @@ class _AddItemPageState extends State<AddItemPage> {
       await ItemStore.instance.add(
         kind: widget.kind,
         title: _titleController.text,
-        body: _isLink ? '' : _bodyController.text,
-        attachments: _isLink ? const [] : List.of(_attachments),
+        body: _bodyText,
+        attachments: _isNote ? List.of(_attachments) : const [],
       );
       _saved = true;
       if (!mounted) return;
@@ -118,11 +136,10 @@ class _AddItemPageState extends State<AddItemPage> {
   String? _validateTitle(String? value) {
     final text = (value ?? '').trim();
     if (text.isEmpty) {
-      if (!_isLink &&
-          (_attachments.isNotEmpty || _bodyController.text.trim().isNotEmpty)) {
+      if (!_isLink && (_attachments.isNotEmpty || _bodyText.trim().isNotEmpty)) {
         return null;
       }
-      return _isLink ? 'Enter a link' : 'Give the note a title';
+      return _isLink ? 'Enter a link' : 'Give it a title';
     }
     if (!_isLink) return null;
 
@@ -141,13 +158,15 @@ class _AddItemPageState extends State<AddItemPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isLink ? 'Add link' : 'Add note'),
+        title: Text(_screenTitle),
         actions: [
-          IconButton(
-            tooltip: 'Paste from clipboard',
-            onPressed: _pasteIntoBody,
-            icon: const Icon(Icons.content_paste_rounded),
-          ),
+          // A checklist has no single body to paste into.
+          if (!_isChecklist)
+            IconButton(
+              tooltip: 'Paste from clipboard',
+              onPressed: _pasteIntoBody,
+              icon: const Icon(Icons.content_paste_rounded),
+            ),
           const SizedBox(width: 4),
         ],
       ),
@@ -176,24 +195,45 @@ class _AddItemPageState extends State<AddItemPage> {
               style: text.titleMedium,
               onFieldSubmitted: (_) => _isLink ? _save() : null,
             ),
-            if (!_isLink) ...[
+            if (_isChecklist) ...[
               const SizedBox(height: 20),
               Text(
-                'Text',
+                'Items',
+                style:
+                    text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 6),
+              ChecklistEditor(
+                initial: const [],
+                onChanged: (entries) => _entries = entries,
+              ),
+            ],
+            if (_isSnippet || _isNote) ...[
+              const SizedBox(height: 20),
+              Text(
+                _isSnippet ? 'Code' : 'Text',
                 style:
                     text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _bodyController,
-                minLines: 6,
+                minLines: _isSnippet ? 10 : 6,
                 maxLines: null,
                 keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Paste anything you want on the other device',
+                textCapitalization: _isSnippet
+                    ? TextCapitalization.none
+                    : TextCapitalization.sentences,
+                autocorrect: !_isSnippet,
+                style: _isSnippet ? AppTheme.mono(context, size: 13.5) : null,
+                decoration: InputDecoration(
+                  hintText: _isSnippet
+                      ? 'Paste a command, query or piece of code'
+                      : 'Paste anything you want on the other device',
                 ),
               ),
+            ],
+            if (_isNote) ...[
               const SizedBox(height: 24),
               AttachmentSection(
                 attachments: _attachments,

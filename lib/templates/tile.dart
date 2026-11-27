@@ -28,7 +28,22 @@ class Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final preview = item.body.trim();
+    final checklist = item.checklist;
+    final done = checklist.where((e) => e.done).length;
+    // A checklist previews its progress and the next open entries, a snippet
+    // its first lines in monospace, everything else its text.
+    final preview = item.isChecklist
+        ? [
+            '$done of ${checklist.length} done',
+            ...checklist.where((e) => !e.done).take(2).map((e) => '\u2610 ${e.text}'),
+          ].join('\n')
+        : item.body.trim();
+    final icon = switch (item.kind) {
+      PastaKind.link => Icons.link_rounded,
+      PastaKind.checklist => Icons.checklist_rounded,
+      PastaKind.snippet => Icons.code_rounded,
+      _ => Icons.notes_rounded,
+    };
 
     return Material(
       color: scheme.surfaceContainer,
@@ -45,7 +60,7 @@ class Tile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 2, right: 12),
                 child: Icon(
-                  item.isLink ? Icons.link_rounded : Icons.notes_rounded,
+                  icon,
                   size: 20,
                   color: scheme.primary,
                 ),
@@ -67,10 +82,12 @@ class Tile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         preview,
-                        maxLines: 2,
+                        maxLines: item.isChecklist ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        style: item.isSnippet
+                            ? AppTheme.mono(context, size: 12.5, color: scheme.onSurfaceVariant)
+                            : text.bodyMedium
+                                ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
                     const SizedBox(height: 6),
@@ -87,7 +104,7 @@ class Tile extends StatelessWidget {
                         ],
                         Flexible(
                           child: Text(
-                            '${item.isLink ? 'Link' : 'Note'} \u00b7 '
+                            '${item.kindLabel} \u00b7 '
                             '${_dateFormat.format(item.createdAt.toLocal())}',
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.mono(context, size: 11.5),

@@ -227,6 +227,16 @@ class _HomePageState extends State<HomePage> {
             onPressed: () => _addItem(PastaKind.link),
             child: const Text('Link'),
           ),
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.checklist_rounded),
+            onPressed: () => _addItem(PastaKind.checklist),
+            child: const Text('Checklist'),
+          ),
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.code_rounded),
+            onPressed: () => _addItem(PastaKind.snippet),
+            child: const Text('Snippet'),
+          ),
         ],
         builder: (context, controller, _) => FloatingActionButton.extended(
           heroTag: 'add',

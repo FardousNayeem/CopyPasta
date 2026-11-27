@@ -5,17 +5,57 @@ import 'package:copypasta/models/attachment.dart';
 /// The kind of thing stored. Files hang off a note as [PastaItem.attachments]
 /// rather than being a kind of their own, because in practice a file always
 /// arrives with something written about it.
-enum PastaKind { note, link, file }
+///
+/// A checklist keeps its entries in [PastaItem.body] as Markdown task lines
+/// ("- [ ] milk", "- [x] eggs") and a snippet keeps its code there as-is. Sync
+/// and storage stay unchanged, and an older build that does not know these
+/// kinds reads them as notes, which still shows readable text.
+enum PastaKind { note, link, file, checklist, snippet }
 
-PastaKind _kindFrom(Object? raw) {
+PastaKind kindFrom(Object? raw) {
   switch (raw) {
     case 'link':
       return PastaKind.link;
     case 'file':
       return PastaKind.file;
+    case 'checklist':
+      return PastaKind.checklist;
+    case 'snippet':
+      return PastaKind.snippet;
     default:
       return PastaKind.note;
   }
+}
+
+/// One line of a checklist.
+class ChecklistEntry {
+  final String text;
+  final bool done;
+
+  const ChecklistEntry(this.text, {this.done = false});
+
+  ChecklistEntry toggled() => ChecklistEntry(text, done: !done);
+
+  static final _line = RegExp(r'^\s*[-*]\s*\[( |x|X)\]\s?(.*)$');
+
+  /// Reads Markdown task lines. A plain line counts as an unticked entry, so
+  /// text typed by hand on another device still becomes a checklist.
+  static List<ChecklistEntry> parse(String body) {
+    final entries = <ChecklistEntry>[];
+    for (final raw in body.split('\n')) {
+      if (raw.trim().isEmpty) continue;
+      final match = _line.firstMatch(raw);
+      entries.add(match == null
+          ? ChecklistEntry(raw.trim())
+          : ChecklistEntry(match.group(2)!.trim(), done: match.group(1)!.toLowerCase() == 'x'));
+    }
+    return entries;
+  }
+
+  static String serialize(Iterable<ChecklistEntry> entries) => entries
+      .where((e) => e.text.trim().isNotEmpty)
+      .map((e) => '- [${e.done ? 'x' : ' '}] ${e.text.trim()}')
+      .join('\n');
 }
 
 /// A single note / link.
@@ -46,6 +86,20 @@ class PastaItem {
   });
 
   bool get isLink => kind == PastaKind.link;
+  bool get isChecklist => kind == PastaKind.checklist;
+  bool get isSnippet => kind == PastaKind.snippet;
+
+  /// Checklist entries, empty for other kinds.
+  List<ChecklistEntry> get checklist =>
+      isChecklist ? ChecklistEntry.parse(body) : const [];
+
+  /// Short label for lists and metadata lines.
+  String get kindLabel => switch (kind) {
+        PastaKind.link => 'Link',
+        PastaKind.checklist => 'Checklist',
+        PastaKind.snippet => 'Snippet',
+        _ => 'Note',
+      };
   bool get hasAttachments => attachments.isNotEmpty;
 
   /// What gets put on the clipboard. A link has no body, so its title is the
@@ -97,7 +151,7 @@ class PastaItem {
 
     // Legacy rows had no `kind`: a note carried `details`, a link did not.
     final PastaKind kind = json.containsKey('kind')
-        ? _kindFrom(json['kind'])
+        ? kindFrom(json['kind'])
         : (json.containsKey('details') ? PastaKind.note : PastaKind.link);
 
     final attachments = <Attachment>[];

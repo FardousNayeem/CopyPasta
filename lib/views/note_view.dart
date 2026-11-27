@@ -8,6 +8,7 @@ import 'package:copypasta/services/attachment_store.dart';
 import 'package:copypasta/services/file_intake.dart';
 import 'package:copypasta/services/item_store.dart';
 import 'package:copypasta/templates/attachment_row.dart';
+import 'package:copypasta/templates/checklist.dart';
 import 'package:copypasta/templates/theme.dart';
 
 /// Reads the item by id out of the store rather than taking a copy.
@@ -37,6 +38,9 @@ class _NoteViewState extends State<NoteView> {
   /// item so a removal can be undone by leaving edit mode without saving.
   late List<Attachment> _draftAttachments;
 
+  /// Checklist rows as they stand in the editor.
+  List<ChecklistEntry> _draftEntries = const [];
+
   static final _dateFormat = DateFormat('d MMM y, h:mm a');
 
   PastaItem? get _item {
@@ -53,6 +57,15 @@ class _NoteViewState extends State<NoteView> {
     _titleController = TextEditingController(text: item?.title ?? '');
     _bodyController = TextEditingController(text: item?.body ?? '');
     _draftAttachments = List.of(item?.attachments ?? const []);
+    _draftEntries = item?.checklist ?? const [];
+  }
+
+  /// Ticking an entry saves at once: it is the whole point of a checklist, and
+  /// it syncs like any other edit.
+  Future<void> _toggle(PastaItem item, int index) async {
+    final entries = List.of(item.checklist);
+    entries[index] = entries[index].toggled();
+    await _store.update(item.copyWith(body: ChecklistEntry.serialize(entries)));
   }
 
   bool _isAvailable(Attachment attachment) =>
@@ -104,15 +117,18 @@ class _NoteViewState extends State<NoteView> {
       _toast('This note no longer exists');
       return;
     }
+    final body = item.isChecklist
+        ? ChecklistEntry.serialize(_draftEntries)
+        : _bodyController.text;
     if (_titleController.text.trim().isEmpty &&
-        _bodyController.text.trim().isEmpty &&
+        body.trim().isEmpty &&
         _draftAttachments.isEmpty) {
-      _toast('A note needs a title, some text or a file');
+      _toast('It needs a title, some text or a file');
       return;
     }
     await _store.update(item.copyWith(
       title: _titleController.text.trim(),
-      body: _bodyController.text,
+      body: body,
       attachments: List.of(_draftAttachments),
     ));
     if (!mounted) return;
@@ -205,7 +221,7 @@ class _NoteViewState extends State<NoteView> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(_editing ? 'Editing' : 'Note'),
+            title: Text(_editing ? 'Editing' : item.kindLabel),
             actions: [
               IconButton(
                 tooltip: 'Copy',
@@ -220,6 +236,8 @@ class _NoteViewState extends State<NoteView> {
                   } else {
                     setState(() {
                       _draftAttachments = List.of(item.attachments);
+                      _draftEntries = item.checklist;
+                      _bodyController.text = item.body;
                       _editing = true;
                     });
                   }
@@ -250,16 +268,33 @@ class _NoteViewState extends State<NoteView> {
                 style: AppTheme.mono(context, size: 11.5),
               ),
               const SizedBox(height: 20),
-              TextField(
-                controller: _bodyController,
-                enabled: _editing,
-                minLines: 8,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Text'),
-              ),
+              if (item.isChecklist && _editing)
+                ChecklistEditor(
+                  key: ValueKey('edit-${item.id}'),
+                  initial: _draftEntries,
+                  onChanged: (entries) => _draftEntries = entries,
+                )
+              else if (item.isChecklist)
+                ChecklistView(
+                  entries: item.checklist,
+                  onToggle: (index) => _toggle(item, index),
+                )
+              else
+                TextField(
+                  controller: _bodyController,
+                  enabled: _editing,
+                  minLines: 8,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: item.isSnippet
+                      ? TextCapitalization.none
+                      : TextCapitalization.sentences,
+                  autocorrect: !item.isSnippet,
+                  style: item.isSnippet ? AppTheme.mono(context, size: 13.5) : null,
+                  decoration: InputDecoration(hintText: item.isSnippet ? 'Code' : 'Text'),
+                ),
               const SizedBox(height: 24),
+              if ((!item.isChecklist && !item.isSnippet) || item.hasAttachments)
               AttachmentSection(
                 attachments:
                     _editing ? _draftAttachments : item.attachments,

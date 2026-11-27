@@ -176,6 +176,12 @@ const _template = r'''
   }
   a.file-name:hover { color: var(--accent); text-decoration: underline; }
   .file-meta { font-family: var(--mono); font-size: 11.5px; color: var(--text-dim); }
+  .checklist { list-style: none; margin: 8px 0 0; padding: 0; }
+  .checklist li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+  .checklist input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .checklist .done { text-decoration: line-through; color: var(--text-dim); }
+  .progress { font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin-top: 6px; }
+  pre.code { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--input, rgba(127,127,127,.12)); font-family: var(--mono); font-size: 13px; overflow-x: auto; white-space: pre; }
   .bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; margin-top: 5px; }
   .bar > span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .15s linear; }
 
@@ -271,7 +277,7 @@ const _template = r'''
         <input id="title" placeholder="What is this?" autocomplete="off">
       </div>
       <div id="body-wrap">
-        <label for="body">Text</label>
+        <label for="body" id="body-label">Text</label>
         <textarea id="body" placeholder="Paste anything here"></textarea>
       </div>
 
@@ -289,6 +295,8 @@ const _template = r'''
         <div class="kinds" role="group" aria-label="Item kind">
           <button type="button" id="kind-note" aria-pressed="true">Note</button>
           <button type="button" id="kind-link" aria-pressed="false">Link</button>
+          <button type="button" id="kind-checklist" aria-pressed="false">Checklist</button>
+          <button type="button" id="kind-snippet" aria-pressed="false">Snippet</button>
         </div>
         <button class="primary" type="submit" id="save">Save</button>
         <button type="button" id="refresh">Refresh</button>
@@ -611,6 +619,45 @@ const _template = r'''
     return list;
   }
 
+  // Ticking sends the whole checklist back, so it syncs like any other edit.
+  function checklistView(item) {
+    var entries = parseChecklist(item.body || "");
+    var wrap = document.createElement("div");
+    var progress = document.createElement("p");
+    progress.className = "progress";
+    progress.textContent = entries.filter(function (e) { return e.done; }).length + " of " + entries.length + " done";
+    wrap.appendChild(progress);
+    var list = document.createElement("ul");
+    list.className = "checklist";
+    entries.forEach(function (entry, index) {
+      var row = document.createElement("li");
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = entry.done;
+      box.id = "c-" + item.id + "-" + index;
+      var label = document.createElement("label");
+      label.htmlFor = box.id;
+      label.textContent = entry.text;
+      if (entry.done) label.className = "done";
+      box.addEventListener("change", function () {
+        entries[index].done = box.checked;
+        api("/api/items/" + encodeURIComponent(item.id), {
+          method: "PATCH",
+          body: JSON.stringify({ body: serializeChecklist(entries) })
+        }).then(function (response) {
+          if (response.status === 401) { showGate("Session expired. Enter the PIN again."); return; }
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return load(true);
+        }).catch(function () { showBanner("Could not update the checklist. Try again."); });
+      });
+      row.appendChild(box);
+      row.appendChild(label);
+      list.appendChild(row);
+    });
+    wrap.appendChild(list);
+    return wrap;
+  }
+
   function render() {
     var list = $("items");
     list.innerHTML = "";
@@ -664,7 +711,14 @@ const _template = r'''
       head.appendChild(actions);
       li.appendChild(head);
 
-      if (item.body && item.body.trim()) {
+      if (item.kind === "checklist") {
+        li.appendChild(checklistView(item));
+      } else if (item.kind === "snippet" && item.body && item.body.trim()) {
+        var code = document.createElement("pre");
+        code.className = "code";
+        code.textContent = item.body;
+        li.appendChild(code);
+      } else if (item.body && item.body.trim()) {
         var body = document.createElement("p");
         body.className = "item-body";
         body.textContent = item.body;
@@ -677,7 +731,7 @@ const _template = r'''
 
       var meta = document.createElement("p");
       meta.className = "item-meta";
-      var label = item.kind === "link" ? "Link" : "Note";
+      var label = { link: "Link", checklist: "Checklist", snippet: "Snippet" }[item.kind] || "Note";
       if (attachments.length) {
         label += " · " + attachments.length + " file" + (attachments.length === 1 ? "" : "s");
       }
@@ -721,21 +775,39 @@ const _template = r'''
 
   // ---- write -------------------------------------------------------------
 
+  var KINDS = ["note", "link", "checklist", "snippet"];
+  var BODY_LABEL = { note: "Text", checklist: "Items, one per line", snippet: "Code" };
+  var BODY_HINT = { note: "Paste anything here", checklist: "Milk\nEggs\nBread", snippet: "Paste a command, query or piece of code" };
+
   function setKind(next) {
     kind = next;
-    $("kind-note").setAttribute("aria-pressed", String(next === "note"));
-    $("kind-link").setAttribute("aria-pressed", String(next === "link"));
+    KINDS.forEach(function (k) { $("kind-" + k).setAttribute("aria-pressed", String(next === k)); });
     $("body-wrap").classList.toggle("hidden", next === "link");
-    $("files-wrap").classList.toggle("hidden", next === "link");
+    $("files-wrap").classList.toggle("hidden", next !== "note");
+    $("body-label").textContent = BODY_LABEL[next] || "Text";
+    $("body").placeholder = BODY_HINT[next] || "";
     $("title").placeholder = next === "link" ? "https://" : "What is this?";
   }
-  $("kind-note").addEventListener("click", function () { setKind("note"); });
-  $("kind-link").addEventListener("click", function () { setKind("link"); });
+  KINDS.forEach(function (k) { $("kind-" + k).addEventListener("click", function () { setKind(k); }); });
+
+  // A checklist is stored as Markdown task lines, the same as in the app.
+  function parseChecklist(body) {
+    return body.split("\n").filter(function (line) { return line.trim(); }).map(function (line) {
+      var match = /^\s*[-*]\s*\[( |x|X)\]\s?(.*)$/.exec(line);
+      return match ? { text: match[2].trim(), done: match[1].toLowerCase() === "x" } : { text: line.trim(), done: false };
+    });
+  }
+  function serializeChecklist(entries) {
+    return entries.filter(function (e) { return e.text; }).map(function (e) {
+      return "- [" + (e.done ? "x" : " ") + "] " + e.text;
+    }).join("\n");
+  }
 
   $("composer").addEventListener("submit", function (event) {
     event.preventDefault();
     var title = $("title").value.trim();
     var body = kind === "link" ? "" : $("body").value;
+    if (kind === "checklist") body = serializeChecklist(parseChecklist(body));
     var hasFiles = kind === "note" && pending.length > 0;
 
     if (!title && !body.trim() && !hasFiles) { toast("Nothing to save"); return; }

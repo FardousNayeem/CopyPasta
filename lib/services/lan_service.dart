@@ -476,9 +476,10 @@ class LanService extends ChangeNotifier {
       if (title.isEmpty && bodyText.trim().isEmpty && !hasAttachments) {
         return _json({'error': 'Empty item'}, status: 400);
       }
-      final kind = (body?['kind'] ?? 'note') == 'link'
-          ? PastaKind.link
-          : PastaKind.note;
+      // Files always arrive as attachments on a note, so a client cannot
+      // create the file kind directly.
+      final requested = kindFrom(body?['kind']);
+      final kind = requested == PastaKind.file ? PastaKind.note : requested;
 
       // Attachments were uploaded to /api/upload first; only ids that actually
       // landed on disk are accepted, so a note can never reference a file that
@@ -501,6 +502,28 @@ class LanService extends ChangeNotifier {
         attachments: attachments,
       );
       return _json({'ok': true, 'item': item.toJson()});
+    });
+
+    // Edits from the browser: rename, or change the text (ticking a checklist
+    // entry sends the whole checklist back). Kind and attachments stay as they
+    // are, and the change syncs like any other edit.
+    router.patch('/api/items/<id>', (Request req, String id) async {
+      final denied = _requireAuth(req);
+      if (denied != null) return denied;
+      final body = await _readJson(req);
+      PastaItem? item;
+      for (final candidate in _store.allItems) {
+        if (candidate.id == id && !candidate.deleted) item = candidate;
+      }
+      if (item == null) return _json({'error': 'Not found'}, status: 404);
+      final title = body?['title'];
+      final text = body?['body'];
+      if (title is! String? || text is! String?) {
+        return _json({'error': 'title and body must be text'}, status: 400);
+      }
+      final updated = item.copyWith(title: title?.trim(), body: text);
+      await _store.update(updated);
+      return _json({'ok': true, 'item': updated.toJson()});
     });
 
     router.delete('/api/items/<id>', (Request req, String id) async {
