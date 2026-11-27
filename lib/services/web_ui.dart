@@ -213,6 +213,8 @@ const _template = r'''
   .file-meta { font-size: 12px; color: var(--text-dim); }
   .checklist { list-style: none; margin: 4px 0 0; padding: 0; }
   .checklist li { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+  /* Entry labels are content, not form captions: undo the caption style. */
+  .checklist label { display: inline; margin: 0; text-transform: none; letter-spacing: normal; font-size: 15px; font-weight: 400; color: var(--text); cursor: pointer; }
   .checklist input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
   .checklist .done { text-decoration: line-through; color: var(--text-dim); }
   .progress { font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin-top: 2px; }
