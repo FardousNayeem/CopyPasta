@@ -23,33 +23,44 @@ const _template = r'''
 <meta name="color-scheme" content="light dark">
 <title>CopyPasta on __DEVICE_NAME__</title>
 <style>
+  /* Same palette as the app: warm graphite neutrals, one saffron accent. */
   :root {
-    --bg: #f6f7f9;
-    --surface: #ffffff;
-    --surface-2: #eef1f5;
-    --border: #d8dee6;
-    --text: #16191d;
-    --text-dim: #5c646e;
-    --accent: #0b6fa4;
-    --accent-soft: #dceaf4;
+    --bg: #faf8f5;
+    --surface: #f3f0eb;
+    --surface-2: #e7e2db;
+    --field: #ffffff;
+    --border: #e4ded5;
+    --line: #b9b1a6;
+    --text: #1c1a17;
+    --text-dim: #6a645c;
+    --accent: #b4530f;
+    --accent-hover: #9c470c;
+    --accent-soft: #fbe4d0;
     --accent-ink: #ffffff;
-    --danger: #a12a12;
+    --danger: #b3261e;
+    --danger-soft: #fbe3df;
     --radius: 12px;
-    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius-lg: 16px;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+    --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Mukta", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #131618;
-      --surface: #1b1f22;
-      --surface-2: #23282c;
-      --border: #333a40;
-      --text: #e6e8ea;
-      --text-dim: #98a1aa;
-      --accent: #8dcdff;
-      --accent-soft: #1e3646;
-      --accent-ink: #002233;
-      --danger: #ff9d80;
+      --bg: #131211;
+      --surface: #1b1a18;
+      --surface-2: #292724;
+      --field: #1b1a18;
+      --border: #2b2926;
+      --line: #4a4741;
+      --text: #edeae5;
+      --text-dim: #a29d95;
+      --accent: #f5a04e;
+      --accent-hover: #ffb36b;
+      --accent-soft: #3a2816;
+      --accent-ink: #231203;
+      --danger: #ff8c7a;
+      --danger-soft: #3b1913;
     }
   }
   * { box-sizing: border-box; }
@@ -62,7 +73,8 @@ const _template = r'''
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 96px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 96px; }
 
   header {
     display: flex;
@@ -70,89 +82,112 @@ const _template = r'''
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 24px;
+    margin-bottom: 28px;
   }
-  h1 { font-size: 24px; letter-spacing: -0.02em; margin: 0; font-weight: 650; }
-  .host { color: var(--text-dim); font-size: 14px; font-family: var(--mono); }
+  h1 { font-size: 26px; letter-spacing: -0.025em; line-height: 1.2; margin: 0; font-weight: 700; }
+  .host { color: var(--text-dim); font-size: 13px; font-family: var(--mono); }
+  .host::before {
+    content: "";
+    display: inline-block;
+    width: 7px; height: 7px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: 1px;
+  }
 
   button {
     font: inherit;
     font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    min-height: 40px;
     border-radius: var(--radius);
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: transparent;
     color: var(--text);
-    padding: 8px 14px;
+    padding: 8px 16px;
     cursor: pointer;
-    transition: transform .08s ease, background .15s ease, border-color .15s ease;
+    transition: transform .1s var(--ease), background-color .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
     white-space: nowrap;
   }
-  button:hover { border-color: var(--accent); }
-  button:active { transform: translateY(1px); }
+  button:hover { background: var(--surface); border-color: var(--line); }
+  button:active { transform: scale(.98); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.primary {
     background: var(--accent);
     color: var(--accent-ink);
-    border-color: var(--accent);
-    font-weight: 600;
+    border-color: transparent;
   }
-  button.quiet { background: transparent; border-color: transparent; color: var(--text-dim); }
-  button.quiet:hover { color: var(--danger); border-color: var(--border); }
-  button[disabled] { opacity: .5; cursor: not-allowed; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.quiet { border-color: transparent; color: var(--text-dim); }
+  button.quiet:hover { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  button[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
 
   input, textarea {
     font: inherit;
     width: 100%;
-    padding: 10px 12px;
+    padding: 11px 14px;
     border-radius: var(--radius);
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--field);
     color: var(--text);
+    transition: border-color .16s var(--ease), background-color .16s var(--ease);
   }
-  input::placeholder, textarea::placeholder { color: var(--text-dim); }
-  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-  textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-size: 14px; }
-  label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+  input:hover, textarea:hover { border-color: var(--line); }
+  input::placeholder, textarea::placeholder { color: var(--text-dim); opacity: .8; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  textarea { resize: vertical; min-height: 112px; font-family: var(--mono); font-size: 14px; line-height: 1.55; }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
 
-  .gate { max-width: 340px; margin: 12vh auto 0; text-align: center; }
-  .gate p { color: var(--text-dim); font-size: 14px; }
+  .gate { max-width: 340px; margin: 14vh auto 0; text-align: center; }
+  .gate h1 { font-size: 30px; }
+  .gate p { color: var(--text-dim); font-size: 15px; margin: 8px 0 24px; }
   .gate input { text-align: center; font-family: var(--mono); font-size: 28px; letter-spacing: .35em; padding-left: .35em; }
   .gate .row { margin-top: 14px; }
+  .gate button { min-height: 46px; }
 
-  .composer { display: grid; gap: 12px; margin-bottom: 28px; }
+  .composer { display: grid; gap: 20px; margin-bottom: 40px; }
   .composer .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .kinds { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-  .kinds button { border: 0; border-radius: 0; background: transparent; }
-  .kinds button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  /* Segmented control: one track, the chosen kind lifted out of it. */
+  .kinds { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); border-radius: var(--radius); margin-right: auto; }
+  .kinds button { border: 0; border-radius: 9px; min-height: 34px; padding: 6px 14px; color: var(--text-dim); }
+  .kinds button:hover { background: transparent; color: var(--text); }
+  .kinds button[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 
   /* Files */
   .dropzone {
-    border: 1px dashed var(--border);
+    border: 1px dashed var(--line);
     border-radius: var(--radius);
-    padding: 14px;
+    padding: 16px;
     text-align: center;
     color: var(--text-dim);
     font-size: 14px;
-    transition: border-color .15s ease, background .15s ease;
+    transition: border-color .16s var(--ease), background-color .16s var(--ease);
   }
   .dropzone.over { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
   .dropzone button { margin-right: 8px; }
 
-  ul.files { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  /* File rows carry no fill: the type badge is their only surface. */
+  ul.files { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
   li.file {
     display: flex;
     align-items: center;
-    gap: 10px;
-    background: var(--surface-2);
-    border-radius: var(--radius);
-    padding: 8px 8px 8px 10px;
+    gap: 12px;
+    padding: 6px 0;
   }
   .file-badge {
     flex: 0 0 auto;
     width: 40px; height: 40px;
-    border-radius: 9px;
+    border-radius: 10px;
     background: var(--accent-soft);
     color: var(--accent);
     display: flex; align-items: center; justify-content: center;
@@ -174,79 +209,90 @@ const _template = r'''
     color: var(--text);
     text-decoration: none;
   }
-  a.file-name:hover { color: var(--accent); text-decoration: underline; }
-  .file-meta { font-family: var(--mono); font-size: 11.5px; color: var(--text-dim); }
-  .checklist { list-style: none; margin: 8px 0 0; padding: 0; }
-  .checklist li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+  a.file-name:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .file-meta { font-size: 12px; color: var(--text-dim); }
+  .checklist { list-style: none; margin: 4px 0 0; padding: 0; }
+  .checklist li { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
   .checklist input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
   .checklist .done { text-decoration: line-through; color: var(--text-dim); }
-  .progress { font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin-top: 6px; }
-  pre.code { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--input, rgba(127,127,127,.12)); font-family: var(--mono); font-size: 13px; overflow-x: auto; white-space: pre; }
-  .bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; margin-top: 5px; }
+  .progress { font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin-top: 2px; }
+  /* Code sits on a rule, not in a box inside the item. */
+  pre.code { margin: 4px 0 0; padding: 2px 0 2px 14px; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); font-family: var(--mono); font-size: 13px; line-height: 1.55; overflow-x: auto; white-space: pre; }
+  .bar { height: 3px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
   .bar > span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .15s linear; }
 
   ul.items { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
   li.item {
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px 16px;
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
     display: grid;
-    gap: 6px;
+    gap: 8px;
+    transition: background-color .16s var(--ease);
   }
   .item-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .item-title { font-weight: 600; font-size: 17px; word-break: break-word; margin: 0; }
-  .item-title a { color: var(--accent); }
+  .item-title { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; line-height: 1.35; word-break: break-word; margin: 0; padding-top: 6px; }
+  .item-title a { color: var(--accent); text-decoration: none; }
+  .item-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .item-body {
     margin: 0;
-    font-family: var(--mono);
-    font-size: 13.5px;
+    font-size: 15px;
     color: var(--text-dim);
     white-space: pre-wrap;
     word-break: break-word;
     max-height: 8.5em;
     overflow: hidden;
+    cursor: pointer;
   }
   .item-body.open { max-height: none; }
-  .item-meta { font-size: 12px; color: var(--text-dim); font-family: var(--mono); }
-  .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .item-meta { margin: 0; font-size: 12px; color: var(--text-dim); letter-spacing: .02em; }
+  .actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .actions button { min-height: 36px; padding: 6px 12px; border-color: transparent; }
+  .actions button:hover { background: var(--surface-2); }
+  .actions button.quiet:hover { background: var(--danger-soft); }
 
-  .state { text-align: center; color: var(--text-dim); padding: 48px 16px; }
-  .state strong { display: block; color: var(--text); font-size: 17px; margin-bottom: 6px; }
-  .skeleton { background: var(--surface-2); border-radius: var(--radius); height: 84px; animation: pulse 1.2s ease-in-out infinite; }
+  .state { text-align: center; color: var(--text-dim); padding: 56px 16px; }
+  .state strong { display: block; color: var(--text); font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .skeleton { background: var(--surface); border-radius: var(--radius-lg); height: 88px; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
   @media (prefers-reduced-motion: reduce) {
     .skeleton { animation: none; }
-    button, .bar > span, .dropzone { transition: none; }
+    button, input, textarea, li.item, .bar > span, .dropzone, .toast { transition: none; }
   }
 
   .banner {
     border-radius: var(--radius);
-    padding: 10px 14px;
+    padding: 12px 16px;
     font-size: 14px;
-    margin-bottom: 16px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
+    margin-bottom: 20px;
+    background: var(--surface);
   }
-  .banner.error { border-color: var(--danger); color: var(--danger); }
+  .banner.error { background: var(--danger-soft); color: var(--danger); }
   .hidden { display: none !important; }
 
   .toast {
     position: fixed;
     left: 50%;
     bottom: 24px;
-    transform: translateX(-50%);
+    transform: translate(-50%, 8px);
     background: var(--text);
     color: var(--bg);
     padding: 10px 18px;
-    border-radius: 999px;
+    border-radius: var(--radius);
     font-size: 14px;
     font-weight: 500;
     opacity: 0;
     pointer-events: none;
-    transition: opacity .2s ease;
+    transition: opacity .2s var(--ease), transform .2s var(--ease);
   }
-  .toast.show { opacity: 1; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 520px) {
+    .wrap { padding: 24px 16px 96px; }
+    .kinds { width: 100%; margin-right: 0; }
+    .kinds button { flex: 1 1 0; padding: 6px 4px; }
+    .composer .row > button { flex: 1 1 0; }
+  }
 </style>
 </head>
 <body>
@@ -288,7 +334,7 @@ const _template = r'''
           <span id="drop-hint">or drop them here</span>
           <input type="file" id="file-input" multiple class="hidden">
         </div>
-        <ul class="files" id="pending" style="margin-top:8px"></ul>
+        <ul class="files" id="pending" style="margin-top:10px"></ul>
       </div>
 
       <div class="row">
