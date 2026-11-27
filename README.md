@@ -1,8 +1,21 @@
-# CopyPasta
+# <img src="assets/icon/icon.svg" alt="" width="96" align="center"> CopyPasta
 
 Notes, checklists, code snippets, links and files you save on one device and
 reach from another, as long as both are on the same Wi-Fi. Built for personal
 use.
+
+## Screenshots
+
+<img src="docs/screenshots/home.webp" alt="Home list" width="100%">
+
+*Home list*
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/checklist.webp" alt="Checklist" width="100%"><br>Checklist</td>
+    <td width="50%"><img src="docs/screenshots/browser.webp" alt="Browser page" width="100%"><br>Browser page</td>
+  </tr>
+</table>
 
 ## What you can save
 
