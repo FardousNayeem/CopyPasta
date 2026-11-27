@@ -10,7 +10,7 @@ import 'package:copypasta/templates/theme.dart';
 /// Everything about reaching this device from another one.
 ///
 /// The server itself is owned by [LanService] and runs for the life of the
-/// app; this screen only shows and steers it.
+/// app. This screen only shows and steers it.
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key});
 
@@ -47,12 +47,14 @@ class _ConnectPageState extends State<ConnectPage> {
     final scheme = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(message),
-        backgroundColor: error ? scheme.errorContainer : null,
-        // Long enough to actually read a failure reason.
-        duration: Duration(seconds: error ? 5 : 3),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: error ? scheme.errorContainer : null,
+          // Long enough to actually read a failure reason.
+          duration: Duration(seconds: error ? 5 : 3),
+        ),
+      );
   }
 
   Future<void> _copy(String value, String what) async {
@@ -65,17 +67,21 @@ class _ConnectPageState extends State<ConnectPage> {
       _scanDone = 0;
       _scanTotal = 0;
     });
-    await _lan.scanSubnet(onProgress: (done, total) {
-      if (!mounted) return;
-      setState(() {
-        _scanDone = done;
-        _scanTotal = total;
-      });
-    });
+    await _lan.scanSubnet(
+      onProgress: (done, total) {
+        if (!mounted) return;
+        setState(() {
+          _scanDone = done;
+          _scanTotal = total;
+        });
+      },
+    );
     if (!mounted) return;
-    _toast(_lan.peers.isEmpty
-        ? 'No other CopyPasta devices answered on this network.'
-        : 'Found ${_lan.peers.length} device${_lan.peers.length == 1 ? '' : 's'}.');
+    _toast(
+      _lan.peers.isEmpty
+          ? 'No other CopyPasta devices answered on this network.'
+          : 'Found ${_lan.peers.length} device${_lan.peers.length == 1 ? '' : 's'}.',
+    );
   }
 
   Future<void> _sync(Peer peer) async {
@@ -128,18 +134,23 @@ class _ConnectPageState extends State<ConnectPage> {
       case BackgroundEnableResult.started:
         _toast('CopyPasta will keep sharing in the background.');
       case BackgroundEnableResult.notificationDenied:
-        _toast('Android needs notification permission to keep this running.',
-            error: true);
+        _toast(
+          'Android needs notification permission to keep this running.',
+          error: true,
+        );
       case BackgroundEnableResult.notificationPermanentlyDenied:
         _toast(
-            'Turn notifications on for CopyPasta in Android settings, then try '
-            'again.',
-            error: true);
+          'Turn notifications on for CopyPasta in Android settings, then try '
+          'again.',
+          error: true,
+        );
       case BackgroundEnableResult.notSupported:
         _toast('This platform does not need it.');
       case BackgroundEnableResult.failed:
-        _toast(_background.lastError ?? 'The background service did not start.',
-            error: true);
+        _toast(
+          _background.lastError ?? 'The background service did not start.',
+          error: true,
+        );
     }
   }
 
@@ -170,7 +181,10 @@ class _ConnectPageState extends State<ConnectPage> {
               textAlign: TextAlign.center,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               style: const TextStyle(fontSize: 26, letterSpacing: 8),
-              decoration: const InputDecoration(counterText: '', hintText: '000000'),
+              decoration: const InputDecoration(
+                counterText: '',
+                hintText: '000000',
+              ),
               onSubmitted: (value) => Navigator.pop(dialogContext, value),
             ),
           ],
@@ -279,7 +293,12 @@ class _ConnectPageState extends State<ConnectPage> {
       body: ListenableBuilder(
         listenable: _lan,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.sm,
+            Space.lg,
+            Space.xxl + 8,
+          ),
           children: [
             _ThisDeviceCard(
               lan: _lan,
@@ -289,18 +308,19 @@ class _ConnectPageState extends State<ConnectPage> {
               onRename: _rename,
               onRegeneratePin: () async {
                 await _lan.regeneratePin();
-                if (mounted) _toast('New PIN. Other devices will ask for it again.');
+                if (mounted) {
+                  _toast('New PIN. Other devices will ask for it again.');
+                }
               },
             ),
-            if (_lan.status == ServerStatus.failed && _lan.lastError != null) ...[
-              const SizedBox(height: 12),
-              _ErrorCard(
-                message: _lan.lastError!,
-                onRetry: () => _lan.start(),
-              ),
+            if (_lan.status == ServerStatus.failed &&
+                _lan.lastError != null) ...[
+              const SizedBox(height: Space.md),
+              _ErrorCard(message: _lan.lastError!, onRetry: () => _lan.start()),
             ],
+            const SizedBox(height: Space.xl),
+            const _Inset(child: SectionHeader(title: 'This device')),
             if (_background.isSupported) ...[
-              const SizedBox(height: 12),
               ListenableBuilder(
                 listenable: _background,
                 builder: (context, _) => _BackgroundCard(
@@ -308,56 +328,66 @@ class _ConnectPageState extends State<ConnectPage> {
                   onChanged: _toggleBackground,
                 ),
               ),
+              const _Inset(child: Divider()),
             ],
-            const SizedBox(height: 12),
             _StorageCard(bytes: _storedBytes),
-            const SizedBox(height: 28),
-            _SectionHeader(
-              title: 'Other devices',
-              trailing: _lan.isScanning
-                  ? TextButton(
-                      onPressed: _lan.cancelScan,
-                      child: const Text('Stop'),
-                    )
-                  : TextButton.icon(
-                      onPressed: _scan,
-                      icon: const Icon(Icons.radar_rounded, size: 18),
-                      label: const Text('Scan'),
-                    ),
+            const SizedBox(height: Space.xl),
+            _Inset(
+              child: SectionHeader(
+                title: 'Other devices',
+                trailing: _lan.isScanning
+                    ? TextButton(
+                        onPressed: _lan.cancelScan,
+                        child: const Text('Stop'),
+                      )
+                    : TextButton.icon(
+                        onPressed: _scan,
+                        icon: const Icon(Icons.radar_rounded, size: 18),
+                        label: const Text('Scan'),
+                      ),
+              ),
             ),
-            if (_lan.isScanning) ...[
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: _scanTotal == 0 ? null : _scanDone / _scanTotal,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Checking $_scanDone of $_scanTotal addresses',
-                style: AppTheme.mono(context, size: 11.5),
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (_lan.peers.isEmpty)
-              _NoPeers(onScan: _lan.isScanning ? null : _scan, onManual: _addManually)
-            else
-              ..._lan.peers.map((peer) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _PeerTile(
-                      peer: peer,
-                      busy: _syncingPeerId == peer.id,
-                      progress:
-                          _syncingPeerId == peer.id ? _syncProgress : null,
-                      onSync: () => _sync(peer),
-                      onForgetPin: _lan.savedPinFor(peer.id) == null
-                          ? null
-                          : () async {
-                              await _lan.forgetPin(peer.id);
-                              if (mounted) _toast('PIN forgotten');
-                            },
+            if (_lan.isScanning)
+              _Inset(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: Space.xs),
+                    LinearProgressIndicator(
+                      value: _scanTotal == 0 ? null : _scanDone / _scanTotal,
                     ),
-                  )),
+                    const SizedBox(height: Space.sm),
+                    Text(
+                      'Checking $_scanDone of $_scanTotal addresses',
+                      style: AppTheme.mono(context, size: 11.5),
+                    ),
+                    const SizedBox(height: Space.sm),
+                  ],
+                ),
+              ),
+            if (_lan.peers.isEmpty)
+              _NoPeers(
+                onScan: _lan.isScanning ? null : _scan,
+                onManual: _addManually,
+              )
+            else
+              for (final (index, peer) in _lan.peers.indexed) ...[
+                if (index > 0) const _Inset(child: Divider()),
+                _PeerTile(
+                  peer: peer,
+                  busy: _syncingPeerId == peer.id,
+                  progress: _syncingPeerId == peer.id ? _syncProgress : null,
+                  onSync: () => _sync(peer),
+                  onForgetPin: _lan.savedPinFor(peer.id) == null
+                      ? null
+                      : () async {
+                          await _lan.forgetPin(peer.id);
+                          if (mounted) _toast('PIN forgotten');
+                        },
+                ),
+              ],
             if (_lan.peers.isNotEmpty) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: Space.sm),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -367,7 +397,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 ),
               ),
             ],
-            const SizedBox(height: 28),
+            const SizedBox(height: Space.xl),
             const _TroubleshootingCard(),
           ],
         ),
@@ -403,7 +433,12 @@ class _ThisDeviceCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(
+          Space.gutter,
+          Space.lg,
+          Space.md,
+          Space.gutter,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -413,9 +448,7 @@ class _ThisDeviceCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('This device',
-                          style: text.labelLarge
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text('SHARING AS', style: AppTheme.sectionLabel(context)),
                       const SizedBox(height: 2),
                       Row(
                         children: [
@@ -423,8 +456,7 @@ class _ThisDeviceCard extends StatelessWidget {
                             child: Text(
                               lan.deviceName,
                               overflow: TextOverflow.ellipsis,
-                              style: text.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                              style: text.headlineSmall,
                             ),
                           ),
                           IconButton(
@@ -444,70 +476,89 @@ class _ThisDeviceCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
             const Divider(),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.lg),
 
             if (!running) ...[
               Text(
                 lan.status == ServerStatus.starting
                     ? 'Starting the sharing server.'
                     : 'Sharing is off. Other devices cannot reach this one.',
-                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ] else ...[
-              Text('Open in a browser on the other device',
-                  style: text.labelLarge
-                      ?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 8),
+              Text(
+                'OPEN IN A BROWSER ON THE OTHER DEVICE',
+                style: AppTheme.sectionLabel(context),
+              ),
+              const SizedBox(height: Space.xs),
               if (lan.reachableUrls.isEmpty)
                 Text(
                   'No Wi-Fi address yet. Connect this device to a network.',
                   style: text.bodyMedium?.copyWith(color: scheme.error),
                 )
               else
-                ...lan.reachableUrls.map((url) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: InkWell(
-                        borderRadius: AppTheme.borderRadius,
-                        onTap: () => onCopy(url, 'Address'),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(url,
-                                    style: AppTheme.mono(context,
-                                        size: 15, color: scheme.primary)),
+                ...lan.reachableUrls.map(
+                  (url) => Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: InkWell(
+                      borderRadius: AppTheme.borderRadius,
+                      onTap: () => onCopy(url, 'Address'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Space.sm + 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                url,
+                                style: AppTheme.mono(
+                                  context,
+                                  size: 15,
+                                  color: scheme.primary,
+                                ),
                               ),
-                              Icon(Icons.copy_rounded,
-                                  size: 16, color: scheme.onSurfaceVariant),
-                            ],
-                          ),
+                            ),
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
                         ),
                       ),
-                    )),
-              const SizedBox(height: 20),
-              Text('PIN',
-                  style: text.labelLarge
-                      ?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 6),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: Space.lg),
+              Text('PIN', style: AppTheme.sectionLabel(context)),
+              const SizedBox(height: Space.xs),
               Row(
                 children: [
                   Text(
-                    pinVisible ? lan.pin : String.fromCharCodes(List.filled(6, 0x2022)),
-                    style: AppTheme.mono(context,
-                            size: 28, color: scheme.onSurface, weight: 600)
-                        .copyWith(letterSpacing: 6),
+                    pinVisible
+                        ? lan.pin
+                        : String.fromCharCodes(List.filled(6, 0x2022)),
+                    style: AppTheme.mono(
+                      context,
+                      size: 28,
+                      color: scheme.onSurface,
+                      weight: 600,
+                    ).copyWith(letterSpacing: 6),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     tooltip: pinVisible ? 'Hide PIN' : 'Show PIN',
                     onPressed: onTogglePin,
-                    icon: Icon(pinVisible
-                        ? Icons.visibility_off_rounded
-                        : Icons.visibility_rounded),
+                    icon: Icon(
+                      pinVisible
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                    ),
                   ),
                   IconButton(
                     tooltip: 'New PIN',
@@ -549,82 +600,73 @@ class _PeerTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Row(
-          children: [
-            Icon(Icons.devices_rounded, color: scheme.primary),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(peer.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(
-                    progress ?? '${peer.address}:${peer.port}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.mono(
-                      context,
-                      size: 12,
-                      color: progress == null ? null : scheme.primary,
-                    ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.xs,
+        vertical: Space.md,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.devices_rounded, color: scheme.primary),
+          const SizedBox(width: Space.md + 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  peer.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  progress ?? '${peer.address}:${peer.port}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.mono(
+                    context,
+                    size: 12,
+                    color: progress == null ? null : scheme.primary,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            if (onForgetPin != null)
-              IconButton(
-                tooltip: 'Forget saved PIN',
-                onPressed: busy ? null : onForgetPin,
-                icon: const Icon(Icons.key_off_rounded, size: 20),
-              ),
-            const SizedBox(width: 4),
-            FilledButton.icon(
-              onPressed: busy ? null : onSync,
-              icon: busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync_rounded, size: 18),
-              label: Text(busy ? 'Syncing' : 'Sync'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
+          ),
+          if (onForgetPin != null)
+            IconButton(
+              tooltip: 'Forget saved PIN',
+              onPressed: busy ? null : onForgetPin,
+              icon: const Icon(Icons.key_off_rounded, size: 20),
             ),
-          ],
-        ),
+          const SizedBox(width: 4),
+          FilledButton.icon(
+            onPressed: busy ? null : onSync,
+            icon: busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync_rounded, size: 18),
+            label: Text(busy ? 'Syncing' : 'Sync'),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final Widget? trailing;
-  const _SectionHeader({required this.title, this.trailing});
+/// Lines up a full-width child (a header, a divider) with the rows below it,
+/// which carry a small inset of their own.
+class _Inset extends StatelessWidget {
+  final Widget child;
+  const _Inset({required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600)),
-        ?trailing,
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+    child: child,
+  );
 }
 
 class _NoPeers extends StatelessWidget {
@@ -634,42 +676,21 @@ class _NoPeers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('No devices found yet',
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            Text(
-              'Devices announce themselves every few seconds. If nothing shows '
-              'up, scan the network or type the address by hand.',
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: onScan,
-                  icon: const Icon(Icons.radar_rounded, size: 18),
-                  label: const Text('Scan network'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: onManual,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Add by address'),
-                ),
-              ],
-            ),
-          ],
-        ),
+    return EmptyState(
+      icon: Icons.devices_other_rounded,
+      title: 'No devices found yet',
+      message:
+          'Devices announce themselves every few seconds. If nothing shows '
+          'up, scan the network or type the address by hand.',
+      action: FilledButton.icon(
+        onPressed: onScan,
+        icon: const Icon(Icons.radar_rounded, size: 18),
+        label: const Text('Scan network'),
+      ),
+      secondaryAction: OutlinedButton.icon(
+        onPressed: onManual,
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Add by address'),
       ),
     );
   }
@@ -686,29 +707,35 @@ class _ErrorCard extends StatelessWidget {
     return Card(
       color: scheme.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
+                Icon(
+                  Icons.error_outline_rounded,
+                  color: scheme.onErrorContainer,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Sharing could not start',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onErrorContainer,
-                          )),
+                  child: Text(
+                    'Sharing could not start',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(message,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: scheme.onErrorContainer)),
+            Text(
+              message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
+            ),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
@@ -747,47 +774,46 @@ class _TroubleshootingCard extends StatelessWidget {
           'the local network.',
     ];
 
-    return Card(
-      color: scheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('If nothing connects',
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 12),
-            ...points.map((point) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 7, right: 10),
-                        child: Container(
-                          width: 4,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: scheme.onSurfaceVariant,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+    return _Inset(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(title: 'If nothing connects'),
+          const SizedBox(height: Space.xs),
+          ...points.map(
+            (point) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7, right: 10),
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.onSurfaceVariant,
+                        shape: BoxShape.circle,
                       ),
-                      Expanded(
-                        child: Text(point,
-                            style: text.bodyMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant)),
-                      ),
-                    ],
+                    ),
                   ),
-                )),
-          ],
-        ),
+                  Expanded(
+                    child: Text(
+                      point,
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
-
 
 /// The one control that decides whether closing the app stops sharing.
 class _BackgroundCard extends StatelessWidget {
@@ -801,40 +827,41 @@ class _BackgroundCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 12, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.motion_photos_on_rounded,
-                    size: 20, color: scheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text('Keep sharing in the background',
-                      style: text.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.xs, Space.sm, 0, Space.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.motion_photos_on_rounded,
+                size: 20,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Keep sharing in the background',
+                  style: text.titleSmall,
                 ),
-                Switch(value: enabled, onChanged: onChanged),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                enabled
-                    ? 'A notification keeps this device reachable while you are '
+              ),
+              Switch(value: enabled, onChanged: onChanged),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 30, right: Space.xxl * 2),
+            child: Text(
+              enabled
+                  ? 'A notification keeps this device reachable while you are '
                         'in other apps or the screen is off. Swiping CopyPasta '
                         'out of recents still stops it.'
-                    : 'Without this, Android may stop sharing as soon as you '
+                  : 'Without this, Android may stop sharing as soon as you '
                         'leave the app.',
-                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-              ),
+              style: text.bodySmall,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -850,29 +877,34 @@ class _StorageCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: Row(
-          children: [
-            Icon(Icons.folder_outlined, size: 20, color: scheme.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text('Attached files on this device',
-                  style: text.bodyLarge),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.xs,
+        Space.md + 2,
+        Space.xs,
+        Space.md + 2,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.folder_outlined, size: 20, color: scheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Attached files on this device',
+              style: text.titleSmall,
             ),
-            Text(
-              Attachment(
-                id: '',
-                name: '',
-                mimeType: '',
-                size: bytes,
-                sha256: '',
-              ).readableSize,
-              style: AppTheme.mono(context, size: 14, color: scheme.onSurface),
-            ),
-          ],
-        ),
+          ),
+          Text(
+            Attachment(
+              id: '',
+              name: '',
+              mimeType: '',
+              size: bytes,
+              sha256: '',
+            ).readableSize,
+            style: AppTheme.mono(context, size: 14, color: scheme.onSurface),
+          ),
+        ],
       ),
     );
   }

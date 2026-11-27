@@ -62,71 +62,75 @@ class AttachmentRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final enabled = available && !busy;
 
-    return Material(
-      color: scheme.surfaceContainerHigh,
+    // No fill of its own: the type badge is the only surface in the row, so
+    // the list reads as rows under the "Files" header, not cards in a stack.
+    return InkWell(
+      onTap: enabled ? onTap : null,
       borderRadius: AppTheme.borderRadius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 10, onRemove == null ? 14 : 6, 10),
-          child: Row(
-            children: [
-              _TypeBadge(attachment: attachment, muted: !available),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      attachment.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: available
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
-                      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(0, 8, onRemove == null ? 8 : 0, 8),
+        child: Row(
+          children: [
+            _TypeBadge(attachment: attachment, muted: !available),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    attachment.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleSmall?.copyWith(
+                      color: available
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      busy
-                          ? 'Opening'
-                          : available
-                              ? attachment.readableSize
-                              : '${attachment.readableSize} · not on this device yet',
-                      style: AppTheme.mono(context, size: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              if (busy)
-                const Padding(
-                  padding: EdgeInsets.only(left: 8),
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                )
-              else if (onRemove != null)
-                IconButton(
-                  tooltip: 'Remove',
-                  onPressed: onRemove,
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  style: IconButton.styleFrom(
-                      foregroundColor: scheme.onSurfaceVariant),
-                )
-              else if (available)
-                Icon(Icons.open_in_new_rounded,
-                    size: 18, color: scheme.onSurfaceVariant)
-              else
-                Icon(Icons.cloud_off_rounded,
-                    size: 18, color: scheme.onSurfaceVariant),
-            ],
-          ),
+                  const SizedBox(height: 2),
+                  Text(
+                    busy
+                        ? 'Opening'
+                        : available
+                        ? attachment.readableSize
+                        : '${attachment.readableSize} · not on this device yet',
+                    style: text.labelSmall,
+                  ),
+                ],
+              ),
+            ),
+            if (busy)
+              const Padding(
+                padding: EdgeInsets.only(left: 8),
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (onRemove != null)
+              IconButton(
+                tooltip: 'Remove',
+                onPressed: onRemove,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 20),
+                style: IconButton.styleFrom(
+                  foregroundColor: scheme.onSurfaceVariant,
+                ),
+              )
+            else if (available)
+              Icon(
+                Icons.open_in_new_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              )
+            else
+              Icon(
+                Icons.cloud_off_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+          ],
         ),
       ),
     );
@@ -141,17 +145,16 @@ class _TypeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground =
-        muted ? scheme.onSurfaceVariant : scheme.onPrimaryContainer;
+    final foreground = muted
+        ? scheme.onSurfaceVariant
+        : scheme.onPrimaryContainer;
 
     return Container(
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: muted
-            ? scheme.surfaceContainerHighest
-            : scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(10),
+        color: muted ? scheme.surfaceContainerHighest : scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(Radii.sm + 2),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -160,8 +163,12 @@ class _TypeBadge extends StatelessWidget {
           const SizedBox(height: 1),
           Text(
             attachment.typeLabel,
-            style: AppTheme.mono(context, size: 8, color: foreground, weight: 700)
-                .copyWith(height: 1),
+            style: AppTheme.mono(
+              context,
+              size: 8,
+              color: foreground,
+              weight: 700,
+            ).copyWith(height: 1),
           ),
         ],
       ),
@@ -197,36 +204,31 @@ class AttachmentSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              attachments.isEmpty
-                  ? 'Files'
-                  : 'Files · ${attachments.length}',
-              style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            ?action,
-          ],
+        SectionHeader(
+          title: attachments.isEmpty
+              ? 'Files'
+              : 'Files · ${attachments.length}',
+          trailing: action,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.xs),
         if (attachments.isEmpty)
           Text(
             'Nothing attached.',
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           )
         else
-          ...attachments.map((attachment) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AttachmentRow(
-                  attachment: attachment,
-                  available: isAvailable(attachment),
-                  busy: busyAttachmentId == attachment.id,
-                  onTap: onOpen == null ? null : () => onOpen!(attachment),
-                  onRemove:
-                      onRemove == null ? null : () => onRemove!(attachment),
-                ),
-              )),
+          ...attachments.map(
+            (attachment) => Padding(
+              padding: const EdgeInsets.only(bottom: Space.xs),
+              child: AttachmentRow(
+                attachment: attachment,
+                available: isAvailable(attachment),
+                busy: busyAttachmentId == attachment.id,
+                onTap: onOpen == null ? null : () => onOpen!(attachment),
+                onRemove: onRemove == null ? null : () => onRemove!(attachment),
+              ),
+            ),
+          ),
       ],
     );
   }

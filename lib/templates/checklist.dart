@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:copypasta/models/pasta_item.dart';
+import 'package:copypasta/templates/theme.dart';
 
 /// Editable checklist: tick, rename, remove and add rows. Enter on a row adds
 /// the next one, so a list can be typed in one go.
@@ -46,13 +47,16 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
   }
 
   void _emit() => widget.onChanged([
-        for (final row in _rows) ChecklistEntry(row.controller.text, done: row.done),
-      ]);
+    for (final row in _rows)
+      ChecklistEntry(row.controller.text, done: row.done),
+  ]);
 
   void _addAfter(int index) {
     final row = _Row('', false);
     setState(() => _rows.insert(index + 1, row));
-    WidgetsBinding.instance.addPostFrameCallback((_) => row.focus.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => row.focus.requestFocus(),
+    );
     _emit();
   }
 
@@ -68,8 +72,12 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < _rows.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+          // Rows are separated by a hairline, not boxed, so the list reads as
+          // one list instead of a stack of fields.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+            ),
             child: Row(
               children: [
                 Checkbox(
@@ -88,6 +96,11 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                     decoration: const InputDecoration(
                       hintText: 'List item',
                       isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: Space.md),
                     ),
                     onChanged: (_) => _emit(),
                     onSubmitted: (_) => _addAfter(i),
@@ -96,11 +109,16 @@ class _ChecklistEditorState extends State<ChecklistEditor> {
                 IconButton(
                   tooltip: 'Remove',
                   onPressed: () => _remove(i),
-                  icon: Icon(Icons.close_rounded, size: 18, color: scheme.onSurfaceVariant),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
+        const SizedBox(height: Space.sm),
         TextButton.icon(
           onPressed: () => _addAfter(_rows.length - 1),
           icon: const Icon(Icons.add_rounded, size: 18),
@@ -116,7 +134,11 @@ class ChecklistView extends StatelessWidget {
   final List<ChecklistEntry> entries;
   final ValueChanged<int> onToggle;
 
-  const ChecklistView({super.key, required this.entries, required this.onToggle});
+  const ChecklistView({
+    super.key,
+    required this.entries,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -127,17 +149,34 @@ class ChecklistView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('$done of ${entries.length} done',
-            style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: entries.isEmpty ? 0 : done / entries.length,
-            minHeight: 6,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$done of ${entries.length} done',
+                style: text.labelMedium,
+              ),
+            ),
+            if (entries.isNotEmpty)
+              Text(
+                '${(done * 100 / entries.length).round()}%',
+                style: AppTheme.mono(
+                  context,
+                  size: 12,
+                  color: scheme.primary,
+                  weight: 600,
+                ),
+              ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Space.sm),
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: entries.isEmpty ? 0 : done / entries.length),
+          duration: AppTheme.quick * 2,
+          curve: Curves.easeOutCubic,
+          builder: (context, value, _) => LinearProgressIndicator(value: value),
+        ),
+        const SizedBox(height: Space.md),
         for (var i = 0; i < entries.length; i++)
           CheckboxListTile(
             value: entries[i].done,
@@ -149,7 +188,9 @@ class ChecklistView extends StatelessWidget {
               entries[i].text,
               style: text.bodyLarge?.copyWith(
                 decoration: entries[i].done ? TextDecoration.lineThrough : null,
-                color: entries[i].done ? scheme.onSurfaceVariant : scheme.onSurface,
+                color: entries[i].done
+                    ? scheme.onSurfaceVariant
+                    : scheme.onSurface,
               ),
             ),
           ),

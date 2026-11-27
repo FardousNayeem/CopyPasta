@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:copypasta/models/pasta_item.dart';
 import 'package:copypasta/services/item_store.dart';
 import 'package:copypasta/services/lan_service.dart';
+import 'package:copypasta/templates/theme.dart';
 import 'package:copypasta/templates/tile.dart';
 import 'package:copypasta/views/add_item.dart';
 import 'package:copypasta/views/connect.dart';
@@ -36,9 +37,11 @@ class _HomePageState extends State<HomePage> {
     if (_query.isEmpty) return all;
     final needle = _query.toLowerCase();
     return all
-        .where((i) =>
-            i.title.toLowerCase().contains(needle) ||
-            i.body.toLowerCase().contains(needle))
+        .where(
+          (i) =>
+              i.title.toLowerCase().contains(needle) ||
+              i.body.toLowerCase().contains(needle),
+        )
         .toList();
   }
 
@@ -53,10 +56,12 @@ class _HomePageState extends State<HomePage> {
   void _toast(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(message),
-        duration: const Duration(milliseconds: 1600),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(milliseconds: 1600),
+        ),
+      );
   }
 
   Future<void> _open(PastaItem item) async {
@@ -78,7 +83,10 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched && mounted) _toast('No app could open that link');
     } catch (_) {
       if (mounted) _toast('Could not open that link');
@@ -90,8 +98,10 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(item.isLink ? 'Delete link' : 'Delete note'),
-        content: Text('"${item.title}" will be removed from this device and '
-            'from any device you sync with next.'),
+        content: Text(
+          '"${item.title}" will be removed from this device and '
+          'from any device you sync with next.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -124,8 +134,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       appBar: AppBar(
         title: _searching
@@ -172,9 +180,14 @@ class _HomePageState extends State<HomePage> {
             );
           }
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 120),
+            padding: const EdgeInsets.fromLTRB(
+              Space.lg,
+              Space.xs,
+              Space.lg,
+              120,
+            ),
             itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: Space.sm + 2),
             itemBuilder: (context, index) {
               final item = items[index];
               return Tile(
@@ -189,8 +202,8 @@ class _HomePageState extends State<HomePage> {
       ),
 
       bottomNavigationBar: BottomAppBar(
-        height: 68,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: 72,
+        padding: const EdgeInsets.symmetric(horizontal: Space.sm),
         child: Row(
           children: [
             ListenableBuilder(
@@ -211,11 +224,6 @@ class _HomePageState extends State<HomePage> {
 
       floatingActionButtonLocation: FloatingActionButtonLocation.endContained,
       floatingActionButton: MenuAnchor(
-        style: MenuStyle(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ),
         menuChildren: [
           MenuItemButton(
             leadingIcon: const Icon(Icons.notes_rounded),
@@ -240,8 +248,6 @@ class _HomePageState extends State<HomePage> {
         ],
         builder: (context, controller, _) => FloatingActionButton.extended(
           heroTag: 'add',
-          backgroundColor: scheme.primaryContainer,
-          foregroundColor: scheme.onPrimaryContainer,
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
           icon: const Icon(Icons.add_rounded),
@@ -296,9 +302,13 @@ class _ConnectionChip extends StatelessWidget {
     return TextButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 20, color: color),
-      label: Text(label, style: TextStyle(color: color)),
+      label: Text(label),
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        foregroundColor: color,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.md,
+          vertical: Space.sm + 2,
+        ),
       ),
     );
   }
@@ -312,44 +322,23 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final theme = Theme.of(context).textTheme;
-
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              searching ? Icons.search_off_rounded : Icons.content_paste_rounded,
-              size: 44,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              searching ? 'No matches' : 'Nothing saved yet',
-              style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              searching
-                  ? 'Try a shorter search.'
-                  : 'Save a note or a link here, then open it from your other '
-                      'device over Wi-Fi.',
-              textAlign: TextAlign.center,
-              style: theme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            if (!searching) ...[
-              const SizedBox(height: 20),
-              FilledButton.icon(
+      child: EmptyState(
+        icon: searching
+            ? Icons.search_off_rounded
+            : Icons.content_paste_rounded,
+        title: searching ? 'No matches' : 'Nothing saved yet',
+        message: searching
+            ? 'Try a shorter search.'
+            : 'Save a note or a link here, then open it from your other '
+                  'device over Wi-Fi.',
+        action: searching
+            ? null
+            : FilledButton.icon(
                 onPressed: onAddNote,
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(Icons.add_rounded, size: 20),
                 label: const Text('Add a note'),
               ),
-            ],
-          ],
-        ),
       ),
     );
   }

@@ -93,7 +93,7 @@ class _NoteViewState extends State<NoteView> {
   }
 
   void _removeAttachment(Attachment attachment) {
-    // The bytes stay on disk until the edit is saved; the store's garbage
+    // The bytes stay on disk until the edit is saved. The store's garbage
     // collection removes them once nothing points at them any more.
     setState(() => _draftAttachments.remove(attachment));
   }
@@ -126,11 +126,13 @@ class _NoteViewState extends State<NoteView> {
       _toast('It needs a title, some text or a file');
       return;
     }
-    await _store.update(item.copyWith(
-      title: _titleController.text.trim(),
-      body: body,
-      attachments: List.of(_draftAttachments),
-    ));
+    await _store.update(
+      item.copyWith(
+        title: _titleController.text.trim(),
+        body: body,
+        attachments: List.of(_draftAttachments),
+      ),
+    );
     if (!mounted) return;
     setState(() => _editing = false);
     _toast('Saved');
@@ -151,8 +153,9 @@ class _NoteViewState extends State<NoteView> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete note'),
         content: const Text(
-            'It will be removed from this device and from any device you sync '
-            'with next.'),
+          'It will be removed from this device and from any device you sync '
+          'with next.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -175,6 +178,20 @@ class _NoteViewState extends State<NoteView> {
     Navigator.pop(context);
   }
 
+  /// In read mode a field draws no box at all, so a note reads as a page of
+  /// text. The filled field only appears once the user asks to edit.
+  InputDecoration _fieldDecoration(String hint) => _editing
+      ? InputDecoration(hintText: hint)
+      : const InputDecoration(
+          filled: false,
+          border: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+          isDense: true,
+        ).copyWith(hintText: hint);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -189,30 +206,13 @@ class _NoteViewState extends State<NoteView> {
           return Scaffold(
             appBar: AppBar(title: const Text('Note')),
             body: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.delete_outline_rounded,
-                        size: 44, color: scheme.onSurfaceVariant),
-                    const SizedBox(height: 16),
-                    Text('This note is gone',
-                        style: text.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'It was deleted here or on a device you synced with.',
-                      textAlign: TextAlign.center,
-                      style: text.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Back to list'),
-                    ),
-                  ],
+              child: EmptyState(
+                icon: Icons.delete_outline_rounded,
+                title: 'This note is gone',
+                message: 'It was deleted here or on a device you synced with.',
+                action: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Back to list'),
                 ),
               ),
             ),
@@ -253,21 +253,30 @@ class _NoteViewState extends State<NoteView> {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            padding: const EdgeInsets.fromLTRB(
+              Space.gutter,
+              Space.sm,
+              Space.gutter,
+              Space.xxl + 8,
+            ),
             children: [
               TextField(
                 controller: _titleController,
-                enabled: _editing,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-                decoration: const InputDecoration(hintText: 'Title'),
+                // Read only, not disabled: a disabled field fades its text,
+                // and read mode should still let you select a word.
+                readOnly: !_editing,
+                showCursor: _editing,
+                maxLines: null,
+                style: text.headlineSmall,
+                decoration: _fieldDecoration('Title'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: Space.sm),
               Text(
                 'Saved ${_dateFormat.format(item.createdAt.toLocal())}'
                 '${item.updatedAt.difference(item.createdAt).inMinutes > 1 ? '  edited ${_dateFormat.format(item.updatedAt.toLocal())}' : ''}',
-                style: AppTheme.mono(context, size: 11.5),
+                style: text.labelSmall,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: Space.xl),
               if (item.isChecklist && _editing)
                 ChecklistEditor(
                   key: ValueKey('edit-${item.id}'),
@@ -280,43 +289,65 @@ class _NoteViewState extends State<NoteView> {
                   onToggle: (index) => _toggle(item, index),
                 )
               else
-                TextField(
-                  controller: _bodyController,
-                  enabled: _editing,
-                  minLines: 8,
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: item.isSnippet
-                      ? TextCapitalization.none
-                      : TextCapitalization.sentences,
-                  autocorrect: !item.isSnippet,
-                  style: item.isSnippet ? AppTheme.mono(context, size: 13.5) : null,
-                  decoration: InputDecoration(hintText: item.isSnippet ? 'Code' : 'Text'),
+                // A snippet keeps a code block surface in read mode so the
+                // monospace text has an edge to sit against.
+                Container(
+                  padding: item.isSnippet && !_editing
+                      ? const EdgeInsets.all(Space.lg)
+                      : EdgeInsets.zero,
+                  decoration: item.isSnippet && !_editing
+                      ? BoxDecoration(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: AppTheme.borderRadius,
+                        )
+                      : null,
+                  child: TextField(
+                    controller: _bodyController,
+                    readOnly: !_editing,
+                    showCursor: _editing,
+                    minLines: _editing ? 8 : 1,
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: item.isSnippet
+                        ? TextCapitalization.none
+                        : TextCapitalization.sentences,
+                    autocorrect: !item.isSnippet,
+                    style: item.isSnippet
+                        ? AppTheme.mono(
+                            context,
+                            size: 13.5,
+                            color: scheme.onSurface,
+                          )
+                        : text.bodyLarge,
+                    decoration: _fieldDecoration(
+                      item.isSnippet ? 'Code' : 'Text',
+                    ),
+                  ),
                 ),
-              const SizedBox(height: 24),
+              const SizedBox(height: Space.xxl),
               if ((!item.isChecklist && !item.isSnippet) || item.hasAttachments)
-              AttachmentSection(
-                attachments:
-                    _editing ? _draftAttachments : item.attachments,
-                isAvailable: _isAvailable,
-                busyAttachmentId: _openingId,
-                onOpen: _editing ? null : _openAttachment,
-                onRemove: _editing ? _removeAttachment : null,
-                action: _editing
-                    ? TextButton.icon(
-                        onPressed: _picking ? null : _attachFiles,
-                        icon: _picking
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.attach_file_rounded, size: 18),
-                        label: Text(_picking ? 'Adding' : 'Attach'),
-                      )
-                    : null,
-              ),
+                AttachmentSection(
+                  attachments: _editing ? _draftAttachments : item.attachments,
+                  isAvailable: _isAvailable,
+                  busyAttachmentId: _openingId,
+                  onOpen: _editing ? null : _openAttachment,
+                  onRemove: _editing ? _removeAttachment : null,
+                  action: _editing
+                      ? TextButton.icon(
+                          onPressed: _picking ? null : _attachFiles,
+                          icon: _picking
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.attach_file_rounded, size: 18),
+                          label: Text(_picking ? 'Adding' : 'Attach'),
+                        )
+                      : null,
+                ),
             ],
           ),
         );

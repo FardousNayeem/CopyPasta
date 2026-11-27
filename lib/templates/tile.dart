@@ -35,7 +35,10 @@ class Tile extends StatelessWidget {
     final preview = item.isChecklist
         ? [
             '$done of ${checklist.length} done',
-            ...checklist.where((e) => !e.done).take(2).map((e) => '\u2610 ${e.text}'),
+            ...checklist
+                .where((e) => !e.done)
+                .take(2)
+                .map((e) => '\u2610 ${e.text}'),
           ].join('\n')
         : item.body.trim();
     final icon = switch (item.kind) {
@@ -45,25 +48,29 @@ class Tile extends StatelessWidget {
       _ => Icons.notes_rounded,
     };
 
+    // One surface per row. The kind icon sits on the row's own fill, the
+    // metadata line is muted and small, and copy is a quiet icon on the right.
     return Material(
-      color: scheme.surfaceContainer,
-      borderRadius: AppTheme.borderRadius,
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(Radii.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          padding: const EdgeInsets.fromLTRB(Space.lg, 14, Space.xs, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2, right: 12),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: scheme.primary,
+              Container(
+                width: 34,
+                height: 34,
+                margin: const EdgeInsets.only(right: Space.md + 2),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(Radii.sm + 2),
                 ),
+                child: Icon(icon, size: 18, color: scheme.primary),
               ),
               Expanded(
                 child: Column(
@@ -74,40 +81,47 @@ class Tile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
                         color: item.isLink ? scheme.primary : scheme.onSurface,
                       ),
                     ),
                     if (preview.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         preview,
                         maxLines: item.isChecklist ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: item.isSnippet
-                            ? AppTheme.mono(context, size: 12.5, color: scheme.onSurfaceVariant)
-                            : text.bodyMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                            ? AppTheme.mono(
+                                context,
+                                size: 12.5,
+                                color: scheme.onSurfaceVariant,
+                              )
+                            : text.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                       ),
                     ],
-                    const SizedBox(height: 6),
+                    const SizedBox(height: Space.sm),
                     Row(
                       children: [
                         if (item.hasAttachments) ...[
-                          Icon(Icons.attach_file_rounded,
-                              size: 13, color: scheme.onSurfaceVariant),
+                          Icon(
+                            Icons.attach_file_rounded,
+                            size: 13,
+                            color: scheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 2),
                           Text(
                             '${item.attachments.length} \u00b7 ',
-                            style: AppTheme.mono(context, size: 11.5),
+                            style: text.labelSmall,
                           ),
                         ],
                         Flexible(
                           child: Text(
-                            '${item.kindLabel} \u00b7 '
+                            '${item.kindLabel.toUpperCase()} \u00b7 '
                             '${_dateFormat.format(item.createdAt.toLocal())}',
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.mono(context, size: 11.5),
+                            style: text.labelSmall,
                           ),
                         ),
                       ],
@@ -118,8 +132,7 @@ class Tile extends StatelessWidget {
               IconButton(
                 tooltip: 'Copy',
                 onPressed: onCopy,
-                icon: const Icon(Icons.copy_rounded, size: 20),
-                style: IconButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
+                icon: const Icon(Icons.copy_rounded, size: 19),
               ),
             ],
           ),

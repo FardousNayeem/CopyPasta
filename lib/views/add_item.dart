@@ -42,11 +42,11 @@ class _AddItemPageState extends State<AddItemPage> {
       : (_isLink ? '' : _bodyController.text);
 
   String get _screenTitle => switch (widget.kind) {
-        PastaKind.link => 'Add link',
-        PastaKind.checklist => 'Add checklist',
-        PastaKind.snippet => 'Add snippet',
-        _ => 'Add note',
-      };
+    PastaKind.link => 'Add link',
+    PastaKind.checklist => 'Add checklist',
+    PastaKind.snippet => 'Add snippet',
+    _ => 'Add note',
+  };
 
   @override
   void dispose() {
@@ -72,8 +72,9 @@ class _AddItemPageState extends State<AddItemPage> {
     }
     final controller = _isLink ? _titleController : _bodyController;
     controller.text = text;
-    controller.selection =
-        TextSelection.collapsed(offset: controller.text.length);
+    controller.selection = TextSelection.collapsed(
+      offset: controller.text.length,
+    );
     // A pasted link is usually the whole point, so give the note a title from
     // its first line instead of leaving the field empty.
     if (!_isLink && _titleController.text.trim().isEmpty) {
@@ -136,7 +137,8 @@ class _AddItemPageState extends State<AddItemPage> {
   String? _validateTitle(String? value) {
     final text = (value ?? '').trim();
     if (text.isEmpty) {
-      if (!_isLink && (_attachments.isNotEmpty || _bodyText.trim().isNotEmpty)) {
+      if (!_isLink &&
+          (_attachments.isNotEmpty || _bodyText.trim().isNotEmpty)) {
         return null;
       }
       return _isLink ? 'Enter a link' : 'Give it a title';
@@ -153,7 +155,6 @@ class _AddItemPageState extends State<AddItemPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -173,13 +174,18 @@ class _AddItemPageState extends State<AddItemPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+          padding: const EdgeInsets.fromLTRB(
+            Space.gutter,
+            Space.sm,
+            Space.gutter,
+            120,
+          ),
           children: [
             Text(
-              _isLink ? 'Link' : 'Title',
-              style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+              _isLink ? 'LINK' : 'TITLE',
+              style: AppTheme.sectionLabel(context),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Space.sm),
             TextFormField(
               controller: _titleController,
               autofocus: true,
@@ -190,32 +196,29 @@ class _AddItemPageState extends State<AddItemPage> {
                   : TextCapitalization.sentences,
               keyboardType: _isLink ? TextInputType.url : TextInputType.text,
               decoration: InputDecoration(
-                hintText: _isLink ? 'https://example.com/page' : 'What is this?',
+                hintText: _isLink
+                    ? 'https://example.com/page'
+                    : 'What is this?',
               ),
               style: text.titleMedium,
               onFieldSubmitted: (_) => _isLink ? _save() : null,
             ),
             if (_isChecklist) ...[
-              const SizedBox(height: 20),
-              Text(
-                'Items',
-                style:
-                    text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: Space.xl),
+              Text('ITEMS', style: AppTheme.sectionLabel(context)),
+              const SizedBox(height: Space.sm),
               ChecklistEditor(
                 initial: const [],
                 onChanged: (entries) => _entries = entries,
               ),
             ],
             if (_isSnippet || _isNote) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: Space.xl),
               Text(
-                _isSnippet ? 'Code' : 'Text',
-                style:
-                    text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
+                _isSnippet ? 'CODE' : 'TEXT',
+                style: AppTheme.sectionLabel(context),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: Space.sm),
               TextFormField(
                 controller: _bodyController,
                 minLines: _isSnippet ? 10 : 6,
@@ -259,15 +262,13 @@ class _AddItemPageState extends State<AddItemPage> {
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'save',
         onPressed: _saving ? null : _save,
-        backgroundColor: scheme.primaryContainer,
-        foregroundColor: scheme.onPrimaryContainer,
         icon: _saving
             ? const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Icon(Icons.save_rounded),
+            : const Icon(Icons.check_rounded),
         label: Text(_saving ? 'Saving' : 'Save'),
       ),
     );
